@@ -51,7 +51,8 @@ img{display:block;-webkit-user-drag:none;pointer-events:none}
 .icon{width:44px;height:44px;display:grid;place-items:center;border-radius:50%}
 .icon svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .mute .on{display:none}.icon:not(.mute) .off{display:none}
-#homeSound{position:absolute;right:-8px;top:50%;margin-top:-22px;color:var(--paper)}
+#homeMusic{left:-8px}#homeSound{right:-8px}
+#homeMusic,#homeSound{position:absolute;top:50%;margin-top:-22px;color:var(--paper)}
 
 .bowls{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .bowl{display:flex;flex-direction:column;align-items:center;--h:clamp(128px,23vh,196px)}
@@ -156,7 +157,8 @@ img{display:block;-webkit-user-drag:none;pointer-events:none}
 
 <p id="turn">把手機轉直就能玩囉</p>
 <main id="home">
-  <div class="sign" role="img" aria-label="豆花與布丁">
+  <div class="sign">
+    <button class="icon" id="homeMusic" aria-label="背景音樂開關"></button>
     <b>豆</b><b>花</b><i>與</i><b>布</b><b>丁</b>
     <button class="icon" id="homeSound" aria-label="聲音開關"></button>
   </div>
@@ -225,7 +227,7 @@ const FONT='"Huninn","PingFang TC","Noto Sans TC",sans-serif';
 const NAME={tofu:'豆花',pud:'布丁'};
 
 /* ---------- 存檔 ---------- */
-let save={hero:'tofu',mute:false,chase:0,feed:0,run:0,mem:{}};
+let save={hero:'tofu',mute:false,music:true,chase:0,feed:0,run:0,mem:{}};
 try{Object.assign(save,JSON.parse(localStorage.getItem('tofu-pudding')||'{}'))}catch(e){}
 const store=()=>{try{localStorage.setItem('tofu-pudding',JSON.stringify(save))}catch(e){}};
 
@@ -251,8 +253,69 @@ const SFX={
 };
 const buzz=n=>{if(!save.mute&&navigator.vibrate)try{navigator.vibrate(n)}catch(e){}};
 const SOUND='<svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 19V5L7.500 9.500z" fill="currentColor"/><g class="on"><path d="M15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/></g><path class="off" d="M16 9.500l5 5M21 9.500l-5 5"/></svg>';
-function paintSound(){for(const b of [$('#homeSound'),$('#gameSound')]){b.innerHTML=SOUND;b.classList.toggle('mute',save.mute);b.setAttribute('aria-pressed',!save.mute)}}
+const NOTE='<svg viewBox="0 0 24 24"><path d="M9 17.500V6l10-2v11.500"/><circle cx="6.500" cy="17.500" r="2.500" fill="currentColor"/><circle cx="16.500" cy="15.500" r="2.500" fill="currentColor"/><path class="off" d="M3 3l18 18"/></svg>';
+function paintSound(){for(const b of [$('#homeSound'),$('#gameSound')]){b.innerHTML=SOUND;b.classList.toggle('mute',save.mute);b.setAttribute('aria-pressed',!save.mute)}
+  const m=$('#homeMusic'),on=save.music&&!save.mute;m.innerHTML=NOTE;m.classList.toggle('mute',!on);m.setAttribute('aria-pressed',on);const q=$('#pauseMusic');if(q)q.textContent=on?'關掉音樂':'打開音樂'}
 for(const b of [$('#homeSound'),$('#gameSound')])b.onclick=()=>{save.mute=!save.mute;store();paintSound();unlock();SFX.tap()};
+
+/* ---------- 背景音樂：原創小曲，瀏覽器即時演奏，不需要音檔 ----------
+   每小節 8 格（八分音符），- 是休止。段落順序 A A B A，第二次 A 換鐘琴音色 */
+const SONGS={
+  home:{bpm:108,swing:.16,lead:'uke',a:['C','Am','F','G','C','Am','Dm/G','C'],b:['F','C','F','G','Em','Am','F','G'],
+    A:'G5 - E5 G5 - A5 G5 -|E5 - C5 E5 - - - -|A5 - F5 A5 - C6 A5 -|G5 - - D5 - E5 F5 -|E5 - G5 C6 - B5 G5 -|A5 - E5 C5 - - - -|F5 - D5 F5 - A5 G5 F5|E5 - G5 - C5 - - -',
+    B:'C6 - A5 - F5 - A5 -|G5 - E5 - C5 - - -|A5 A5 - F5 - A5 C6 -|B5 - G5 - D5 - - -|B5 - G5 - E5 - G5 -|C6 - A5 - E5 - - -|F5 - A5 - G5 - F5 -|D5 - E5 F5 G5 - - -'},
+  chase:{bpm:122,swing:0,lead:'pizz',a:['Am','Am','Dm','E','Am','F','E','Am'],b:['C','G','Am','E','F','C','Dm','E'],
+    A:'A4 - C5 - E5 - C5 -|D#5 - E5 - - - - -|D5 - F5 - A5 - F5 -|G#4 - B4 - - - - -|A4 - C5 - E5 - A5 -|G#5 - A5 - F5 - - -|E5 D5 C5 B4 - G#4 B4 -|A4 - - - A5 - - -',
+    B:'E5 - - G5 - - E5 -|D5 - - G5 - - D5 -|C5 - - E5 - - C5 -|B4 - G#4 - E4 - - -|A4 - C5 - F5 - C5 -|G4 - C5 - E5 - C5 -|F5 E5 D5 - A4 - - -|B4 C5 D5 - E5 - - -'},
+  feed:{bpm:118,swing:.2,lead:'marimba',a:['F','Bb','F','C','F','Dm','Gm/C','F'],b:['Bb','F','Bb','C','Am','Dm','Gm','C'],
+    A:'C5 F5 - A5 - F5 C5 -|D5 F5 - Bb5 - F5 D5 -|C5 F5 - A5 - G5 F5 -|G5 - E5 - C5 - - -|A5 - A5 - G5 F5 - -|F5 - D5 - F5 - A5 -|Bb5 - A5 G5 - E5 C5 -|F5 - F5 - F5 - - -',
+    B:'Bb5 - F5 - D5 - F5 -|A5 - F5 - C5 - - -|D5 - F5 - Bb5 - A5 -|G5 - - C5 - - - -|C6 - A5 - E5 - A5 -|A5 - F5 - D5 - - -|Bb5 - G5 - D5 - G5 -|E5 - G5 - C6 - - -'},
+  mem:{bpm:88,swing:.1,lead:'bell',soft:1,a:['C','G','Am','Em','F','C','Dm','G'],b:['Am','F','C','G','Am','F','Dm/G','C'],
+    A:'E5 - - G5 - - C6 -|B5 - - G5 - - D5 -|C5 - - E5 - - A5 -|G5 - - E5 - - - -|F5 - - A5 - - C6 -|G5 - - E5 - - C5 -|D5 - - F5 - - A5 -|G5 - - - D5 - - -',
+    B:'C6 - B5 A5 - - E5 -|A5 - G5 F5 - - C5 -|E5 - - G5 - - E5 -|D5 - - B4 - - - -|C5 - - E5 - A5 - -|F5 - - A5 - C6 - -|A5 - F5 - G5 - B4 -|C5 - - - - - - -'},
+  run:{bpm:134,swing:0,lead:'uke',a:['G','D','Em','C','G','D','C/D','G'],b:['C','G','C','D','Em','C','D','D'],
+    A:'D5 - G5 - B5 - G5 B5|A5 - F#5 - D5 - - -|G5 - B5 - E6 - B5 G5|E5 - G5 - C6 - - -|B5 B5 - G5 - D5 G5 -|A5 A5 - F#5 - D5 F#5 -|E5 - G5 - F#5 - A5 -|G5 - - - G5 - - -',
+    B:'C6 - - G5 - E5 G5 -|B5 - - G5 - D5 G5 -|C6 - - G5 - E5 G5 -|A5 - F#5 - A5 - D6 -|E5 G5 - B5 - G5 E5 -|E5 G5 - C6 - G5 E5 -|F#5 - A5 - D6 - A5 -|D5 E5 F#5 - A5 - - -'}
+};
+const PC={C:0,'C#':1,D:2,'D#':3,Eb:3,E:4,F:5,'F#':6,G:7,'G#':8,A:9,Bb:10,B:11};
+const midi=n=>PC[n.slice(0,-1)]+12*(+n.slice(-1)+1),hz=m=>440*2**((m-69)/12);
+const chord=c=>{const m=c.endsWith('m'),r=PC[m?c.slice(0,-1):c];return[r,r+(m?3:4),r+7]};
+for(const k in SONGS)for(const p of 'AB')SONGS[k][p]=SONGS[k][p].split('|').map(b=>b.split(' '));
+/* 樂器 */
+function voice(c,out,kind,f,t,v){
+  const P={uke:[['triangle',1,1,.5],['sine',2,.35,.25],['sine',3,.12,.1]],pizz:[['triangle',1,1,.2],['sine',2,.4,.09]],marimba:[['sine',1,1.100,.38],['sine',3.930,.28,.07]],bell:[['sine',1,.9,1.100],['sine',2,.25,.7],['sine',5.400,.07,.22]],bass:[['triangle',1,1,.42],['sine',.5,.3,.3]],strum:[['triangle',1,1,.17],['sine',2,.3,.08]]}[kind];
+  for(const [type,mul,a,d] of P){const o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.value=f*mul;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v*a,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(out);o.start(t);o.stop(t+d+.02)}
+}
+function shaker(c,out,t,v){if(!shaker.b||shaker.r!==c.sampleRate){const n=c.sampleRate*.05|0,b=c.createBuffer(1,n,shaker.r=c.sampleRate),d=b.getChannelData(0);let q=0;for(let i=0;i<n;i++){const w=Math.random()*2-1;d[i]=(w-q)*(1-i/n)**3;q=w}shaker.b=b}
+  const s=c.createBufferSource(),g=c.createGain();s.buffer=shaker.b;g.gain.value=v;s.connect(g).connect(out);s.start(t)}
+/* 演奏第 n 格，回傳這一格有多長 */
+function playStep(c,out,S,n,t,rate=1){
+  const step=30/S.bpm/rate,bar=(n/8|0)%32,i=n%8,sec=bar/8|0,part=sec===2?'B':'A',b=bar%8;
+  const cs=(part==='A'?S.a:S.b)[b].split('/'),ch=chord(cs[i>=4&&cs[1]?1:0]),soft=S.soft?.6:1;
+  const lead=S[part][b][i];
+  if(lead!=='-'){const f=hz(midi(lead));voice(c,out,sec===1&&S.lead!=='bell'?'bell':S.lead,f,t,.17*(i%4?.85:1));if(sec===3)voice(c,out,'bell',f*2,t,.03)}
+  if(i===0||i===4){let m=36+ch[0]%12;if(i&&!cs[1])m+=m>=43?-5:7;voice(c,out,'bass',hz(m+(m<40?12:0)),t,.2*soft)}
+  if(S.soft?i===2||i===5:i===2||i===6||(i===3&&b%2))ch.forEach((p,k)=>voice(c,out,'strum',hz(p<7?p+60:p<12?p+60:p+48),t+k*.012,.05*soft));
+  if(!S.soft)shaker(c,out,t,i%2?.035:.018);else if(i===4)shaker(c,out,t,.015);
+  return step*(i%2?1-S.swing:1+S.swing);
+}
+const Music={bus:null,song:null,n:0,next:0,lv:-1,
+  rate(){return !cur||mode!=='play'?1:cur.id==='run'?1+(cur.v-250)/290*.2:cur.id==='feed'?(cur.t<10?1.180:1):cur.id==='chase'?1+(cur.cats.length-1)*.06:1},
+  run(){
+    if(!ac||ac.state!=='running')return;
+    const want=cur?cur.id:'home',now=ac.currentTime;
+    if(want!==this.song){const old=this.bus;if(old){old.gain.cancelScheduledValues(now);old.gain.setTargetAtTime(0,now,.06);setTimeout(()=>old.disconnect(),600)}
+      this.bus=ac.createGain();this.bus.gain.value=0;this.bus.connect(ac.destination);this.song=want;this.n=0;this.next=now+.12;this.lv=-1}
+    /* 暫停、看說明、結算時放輕 */
+    const lv=save.mute||!save.music?0:mode==='play'||mode==='idle'?.95:.45;
+    if(lv!==this.lv){this.lv=lv;this.bus.gain.setTargetAtTime(lv,now,.12)}
+    if(!lv)return;
+    if(this.next<now)this.next=now+.05;
+    while(this.next<now+.28)this.next+=playStep(ac,this.bus,SONGS[want],this.n++,this.next,this.rate());
+  }
+};
+setInterval(()=>Music.run(),60);
+function toggleMusic(){save.music=!save.music;if(save.music)save.mute=false;store();paintSound();unlock()}
 
 /* ---------- 圖像工具 ---------- */
 const IMG={}, DPR=Math.min(3,Math.max(2,window.devicePixelRatio||1));
@@ -359,7 +422,7 @@ function hud(l,r){if($('#hudL').innerHTML!==l)$('#hudL').innerHTML=l;if(r!=null&
 const hearts=n=>[0,1,2].map(i=>`<svg class="${i<n?'':'gone'}"><use href="#heart"/></svg>`).join('')+`<span style="position:absolute;opacity:0">${n}</span>`;
 function note(html,cls=''){$('#veil').innerHTML=`<div class="note ${cls}" role="dialog" aria-modal="true">${html}</div>`;$('#veil').hidden=false}
 const closeNote=()=>{$('#veil').hidden=true;$('#veil').innerHTML=''};
-$('#veil').addEventListener('click',e=>{const b=e.target.closest('[data-do]');if(!b)return;SFX.tap();const [a,v]=b.dataset.do.split(':');({start:()=>begin(v),resume:()=>{closeNote();mode='play'},home:goHome,intro:()=>open(cur.id)})[a]()});
+$('#veil').addEventListener('click',e=>{const b=e.target.closest('[data-do]');if(!b)return;SFX.tap();const [a,v]=b.dataset.do.split(':');({start:()=>begin(v),resume:()=>{closeNote();mode='play'},home:goHome,music:toggleMusic,intro:()=>open(cur.id)})[a]()});
 
 function open(id){
   runId++;cur=null;mode='idle';
@@ -370,9 +433,10 @@ function open(id){
   note(`<h2>${cur.name}</h2><ul>${cur.how().map(x=>`<li>${x}</li>`).join('')}</ul>${cur.start?cur.start():'<div class="acts"><button class="btn" data-do="start">開始</button></div>'}<div class="acts" style="margin-top:6px"><button class="btn2" data-do="home">回點餐單</button></div>`);
 }
 function begin(v){runId++;closeNote();fx=[];shake=0;cur.init(v);mode='play'}
-function pauseGame(){if(mode!=='play')return;mode='pause';cur.release&&cur.release();note(`<h2>休息一下</h2><div class="acts"><button class="btn" data-do="resume">繼續</button><button class="btn2" data-do="intro">重新開始</button><button class="btn2" data-do="home">回點餐單</button></div>`)}
+function pauseGame(){if(mode!=='play')return;mode='pause';cur.release&&cur.release();note(`<h2>休息一下</h2><div class="acts"><button class="btn" data-do="resume">繼續</button><button class="btn2" id="pauseMusic" data-do="music"></button><button class="btn2" data-do="intro">重新開始</button><button class="btn2" data-do="home">回點餐單</button></div>`);paintSound()}
 $('#pause').onclick=pauseGame;
-document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseGame()});
+$('#homeMusic').onclick=toggleMusic;
+document.addEventListener('visibilitychange',()=>{if(document.hidden){pauseGame();if(ac)ac.suspend()}else if(ac)ac.resume()});
 function goHome(){runId++;mode='idle';closeNote();cur=null;$('#game').hidden=true;$('#home').hidden=false;paintHome()}
 function over({title,score,unit,best,isBest,pose,again}){
   mode='over';store();const id=runId;
